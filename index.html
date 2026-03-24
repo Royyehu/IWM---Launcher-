@@ -1,0 +1,959 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#020810">
+<title>IWM · מנתח טילים</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Heebo:wght@300;400;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #020810;
+  --bg2: #050f1a;
+  --bg3: #091828;
+  --border: #0d2a40;
+  --border2: #1a4060;
+  --accent: #00d4ff;
+  --accent2: #0088bb;
+  --red: #ff3333;
+  --orange: #ff7722;
+  --yellow: #ffcc00;
+  --green: #00ff88;
+  --text: #b8d8f0;
+  --dim: #3a6080;
+  --mono: 'Orbitron', monospace;
+  --sans: 'Heebo', sans-serif;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+html, body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Animated background */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background:
+    radial-gradient(ellipse 60% 40% at 20% 20%, rgba(0,100,180,0.08) 0%, transparent 60%),
+    radial-gradient(ellipse 40% 60% at 80% 80%, rgba(0,180,100,0.04) 0%, transparent 60%);
+  pointer-events: none; z-index: 0;
+}
+
+body::after {
+  content: '';
+  position: fixed; inset: 0;
+  background-image:
+    linear-gradient(rgba(0,212,255,0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,212,255,0.025) 1px, transparent 1px);
+  background-size: 32px 32px;
+  pointer-events: none; z-index: 0;
+}
+
+.wrap { position: relative; z-index: 1; max-width: 480px; margin: 0 auto; padding: 16px; }
+
+/* ── HEADER ── */
+.header {
+  display: flex; align-items: center; gap: 12px;
+  padding: 16px 0 20px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 20px;
+}
+
+.radar-wrap {
+  position: relative; width: 44px; height: 44px; flex-shrink: 0;
+}
+.radar-circle {
+  width: 44px; height: 44px;
+  border: 1.5px solid var(--accent);
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  position: relative; overflow: hidden;
+}
+.radar-circle::before {
+  content: '';
+  position: absolute;
+  width: 44px; height: 44px;
+  background: conic-gradient(from 0deg, rgba(0,212,255,0.3) 0deg, transparent 60deg, transparent 360deg);
+  animation: radarSweep 3s linear infinite;
+  border-radius: 50%;
+}
+.radar-dot {
+  width: 5px; height: 5px;
+  background: var(--accent);
+  border-radius: 50%;
+  position: relative; z-index: 1;
+  box-shadow: 0 0 8px var(--accent);
+}
+.radar-ring {
+  position: absolute;
+  border: 1px solid rgba(0,212,255,0.2);
+  border-radius: 50%;
+  width: 24px; height: 24px;
+  top: 50%; left: 50%;
+  transform: translate(-50%,-50%);
+}
+@keyframes radarSweep { to { transform: rotate(360deg); } }
+
+.header-text h1 {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--accent);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+.header-text p {
+  font-size: 10px;
+  color: var(--dim);
+  margin-top: 2px;
+  letter-spacing: 0.5px;
+}
+.live-badge {
+  margin-right: auto;
+  display: flex; align-items: center; gap: 5px;
+  font-family: var(--mono); font-size: 9px;
+  color: var(--green); letter-spacing: 1px;
+}
+.live-dot {
+  width: 6px; height: 6px;
+  background: var(--green); border-radius: 50%;
+  animation: blink 1.2s infinite;
+  box-shadow: 0 0 6px var(--green);
+}
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+
+/* ── STATUS BAR ── */
+.status-bar {
+  display: flex; gap: 8px; flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.stat-chip {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 5px 10px;
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--dim);
+  display: flex; align-items: center; gap: 5px;
+  letter-spacing: 0.5px;
+}
+.stat-chip .val { color: var(--text); font-weight: 700; }
+
+/* ── ALERT BANNER ── */
+.alert-banner {
+  display: none;
+  background: linear-gradient(135deg, rgba(255,51,51,0.12), rgba(255,119,34,0.08));
+  border: 1px solid rgba(255,51,51,0.4);
+  border-radius: 6px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  animation: alertPulse 2s infinite;
+}
+.alert-banner.show { display: block; }
+@keyframes alertPulse {
+  0%,100% { box-shadow: 0 0 0 0 rgba(255,51,51,0.3); }
+  50% { box-shadow: 0 0 0 8px rgba(255,51,51,0); }
+}
+.alert-top {
+  display: flex; align-items: center; gap: 8px;
+  margin-bottom: 10px;
+}
+.alert-icon { font-size: 18px; animation: shake 0.5s infinite; }
+@keyframes shake {
+  0%,100%{transform:rotate(0)} 25%{transform:rotate(-5deg)} 75%{transform:rotate(5deg)}
+}
+.alert-title {
+  font-family: var(--mono); font-size: 13px; font-weight: 900;
+  color: var(--red); letter-spacing: 1px;
+}
+.alert-missile {
+  font-size: 16px; font-weight: 900; color: white; margin-bottom: 6px;
+}
+.alert-sub { font-size: 12px; color: var(--text); line-height: 1.6; }
+
+/* ── MAIN CARD ── */
+.card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+.card-header {
+  background: var(--bg3);
+  border-bottom: 1px solid var(--border);
+  padding: 9px 14px;
+  display: flex; align-items: center; gap: 8px;
+  font-family: var(--mono); font-size: 9px;
+  color: var(--accent); letter-spacing: 1.5px;
+  text-transform: uppercase;
+}
+.card-body { padding: 14px; }
+
+/* ── EVENTS LIST ── */
+.event-item {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color 0.2s;
+}
+.event-item::before {
+  content: '';
+  position: absolute; top: 0; right: 0;
+  width: 3px; height: 100%;
+  background: var(--item-color, var(--accent));
+}
+.event-item:hover { border-color: var(--accent); }
+
+.event-row1 {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 5px;
+}
+.event-name {
+  font-weight: 700; font-size: 13px; color: white;
+}
+.event-conf {
+  font-family: var(--mono); font-size: 10px;
+  color: var(--item-color, var(--accent));
+}
+.event-metrics {
+  display: flex; gap: 10px; flex-wrap: wrap;
+  font-family: var(--mono); font-size: 10px; color: var(--dim);
+  margin-bottom: 4px;
+}
+.event-metrics span { color: var(--text); }
+.event-warhead {
+  font-size: 10px; color: var(--dim);
+}
+.event-time {
+  font-family: var(--mono); font-size: 9px; color: var(--dim);
+  margin-top: 4px;
+}
+
+.empty-msg {
+  text-align: center; padding: 30px 20px;
+  font-family: var(--mono); font-size: 10px;
+  color: var(--dim); line-height: 2.2; letter-spacing: 0.5px;
+}
+
+/* ── PROBABILITY BARS ── */
+.prob-item { margin-bottom: 9px; }
+.prob-row {
+  display: flex; justify-content: space-between;
+  font-size: 11px; margin-bottom: 3px;
+}
+.prob-name { color: var(--text); }
+.prob-pct { font-family: var(--mono); color: var(--accent); }
+.prob-track {
+  height: 5px; background: var(--border);
+  border-radius: 3px; overflow: hidden;
+}
+.prob-fill {
+  height: 100%; border-radius: 3px;
+  transition: width 1s cubic-bezier(0.4,0,0.2,1);
+}
+
+/* ── METRICS GRID ── */
+.metrics-grid {
+  display: grid; grid-template-columns: repeat(3,1fr); gap: 8px;
+}
+.metric-box {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px; padding: 10px 8px; text-align: center;
+}
+.metric-val {
+  font-family: var(--mono); font-size: 16px; font-weight: 700;
+  color: var(--accent); display: block; line-height: 1;
+  margin-bottom: 4px;
+}
+.metric-lbl {
+  font-size: 9px; color: var(--dim);
+  text-transform: uppercase; letter-spacing: 0.5px;
+}
+
+/* ── API KEY INPUT ── */
+.settings-row { margin-bottom: 12px; }
+.settings-label {
+  font-family: var(--mono); font-size: 9px; color: var(--dim);
+  text-transform: uppercase; letter-spacing: 1px;
+  display: block; margin-bottom: 6px;
+}
+input[type=text], input[type=password] {
+  width: 100%;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  color: var(--text);
+  padding: 9px 12px;
+  font-family: var(--mono); font-size: 11px;
+  outline: none; transition: border-color 0.2s;
+}
+input:focus { border-color: var(--accent); }
+
+/* ── BUTTONS ── */
+.btn {
+  display: flex; align-items: center; justify-content: center;
+  gap: 7px; width: 100%; padding: 11px;
+  border: none; border-radius: 4px; cursor: pointer;
+  font-family: var(--mono); font-size: 10px; font-weight: 700;
+  letter-spacing: 1.5px; text-transform: uppercase;
+  transition: all 0.15s;
+}
+.btn-primary { background: var(--accent); color: var(--bg); }
+.btn-primary:hover { background: #33ddff; }
+.btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-danger {
+  background: rgba(255,51,51,0.1);
+  color: var(--red);
+  border: 1px solid rgba(255,51,51,0.25);
+  margin-top: 6px;
+}
+
+/* ── AI ANALYSIS ── */
+.analysis-text {
+  font-size: 12px; line-height: 1.9;
+  white-space: pre-wrap; padding: 14px;
+  min-height: 80px;
+}
+.analysis-empty {
+  text-align: center; padding: 24px;
+  font-family: var(--mono); font-size: 10px;
+  color: var(--dim); letter-spacing: 0.5px;
+}
+
+/* ── BOTTOM NAV ── */
+.bottom-nav {
+  position: fixed; bottom: 0; left: 0; right: 0;
+  background: rgba(2,8,16,0.95);
+  border-top: 1px solid var(--border);
+  display: flex;
+  padding-bottom: env(safe-area-inset-bottom);
+  z-index: 100;
+  backdrop-filter: blur(10px);
+}
+.nav-item {
+  flex: 1; padding: 10px 4px 8px;
+  display: flex; flex-direction: column;
+  align-items: center; gap: 3px;
+  cursor: pointer; transition: all 0.15s;
+  border: none; background: none;
+}
+.nav-icon { font-size: 18px; }
+.nav-label {
+  font-family: var(--mono); font-size: 8px;
+  color: var(--dim); letter-spacing: 0.5px;
+}
+.nav-item.active .nav-label { color: var(--accent); }
+.nav-item.active .nav-icon { filter: drop-shadow(0 0 4px var(--accent)); }
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar { width: 3px; }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+/* ── SPINNER ── */
+.spinner {
+  width: 12px; height: 12px;
+  border: 2px solid rgba(0,212,255,0.2);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  display: inline-block;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── PANE ── */
+.pane { display: none; padding-bottom: 80px; }
+.pane.active { display: block; }
+
+/* ── POLL TIMER ── */
+.poll-bar-wrap {
+  height: 2px; background: var(--border); border-radius: 1px;
+  overflow: hidden; margin-bottom: 16px;
+}
+.poll-bar {
+  height: 100%; background: var(--accent);
+  width: 100%;
+  transition: width linear;
+}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="radar-wrap">
+      <div class="radar-circle">
+        <div class="radar-ring"></div>
+        <div class="radar-dot"></div>
+      </div>
+    </div>
+    <div class="header-text">
+      <h1>IWM CLASSIFIER</h1>
+      <p>BALLISTIC MISSILE ANALYSIS · REAL-TIME</p>
+    </div>
+    <div class="live-badge">
+      <div class="live-dot"></div>
+      <span id="liveLabel">LIVE</span>
+    </div>
+  </div>
+
+  <!-- Poll progress bar -->
+  <div class="poll-bar-wrap"><div class="poll-bar" id="pollBar"></div></div>
+
+  <!-- Status -->
+  <div class="status-bar">
+    <div class="stat-chip">אירועים: <span class="val" id="statEvents">0</span></div>
+    <div class="stat-chip">עדכון אחרון: <span class="val" id="statLast">—</span></div>
+    <div class="stat-chip">סטטוס: <span class="val" id="statStatus">מאתחל</span></div>
+  </div>
+
+  <!-- Alert banner (shown on new detection) -->
+  <div class="alert-banner" id="alertBanner">
+    <div class="alert-top">
+      <span class="alert-icon">🚨</span>
+      <span class="alert-title">זוהה שיגור בליסטי</span>
+    </div>
+    <div class="alert-missile" id="alertMissile">—</div>
+    <div class="alert-sub" id="alertSub">—</div>
+  </div>
+
+  <!-- PANE: Events -->
+  <div class="pane active" id="pane-events">
+    <div class="card">
+      <div class="card-header">📡 אירועים שזוהו</div>
+      <div id="eventsList">
+        <div class="empty-msg">
+          AWAITING SIGNAL...<br>
+          מאזין ל-IWM<br>
+          בדיקה כל 30 שניות
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PANE: Analysis -->
+  <div class="pane" id="pane-analysis">
+    <div class="card">
+      <div class="card-header">📊 התפלגות סוגי טילים</div>
+      <div class="card-body" id="probList">
+        <div class="analysis-empty">אין נתונים עדיין</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">⚡ מדדים ממוצעים</div>
+      <div class="card-body">
+        <div class="metrics-grid">
+          <div class="metric-box"><span class="metric-val" id="mAvgFlight">—</span><div class="metric-lbl">זמן טיסה</div></div>
+          <div class="metric-box"><span class="metric-val" id="mAvgMach">—</span><div class="metric-lbl">מאך ממוצע</div></div>
+          <div class="metric-box"><span class="metric-val" id="mCount">0</span><div class="metric-lbl">אירועים</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">🤖 ניתוח Claude AI</div>
+      <div id="aiAnalysisContent">
+        <div class="analysis-empty">לחץ "נתח" לקבלת ניתוח מעמיק</div>
+      </div>
+      <div class="card-body" style="padding-top:0">
+        <button class="btn btn-primary" id="analyzeBtn" onclick="analyzeWithClaude()">
+          🔬 נתח עם AI
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PANE: Settings -->
+  <div class="pane" id="pane-settings">
+    <div class="card">
+      <div class="card-header">⚙️ הגדרות</div>
+      <div class="card-body">
+        <div class="settings-row">
+          <label class="settings-label">Claude API Key (אופציונלי — לניתוח AI)</label>
+          <input type="password" id="apiKeyInput" placeholder="sk-ant-..." />
+        </div>
+        <div class="settings-row">
+          <label class="settings-label">מרווח בדיקה (שניות)</label>
+          <input type="text" id="intervalInput" placeholder="30" value="30" />
+        </div>
+        <button class="btn btn-primary" onclick="saveSettings()">💾 שמור</button>
+        <button class="btn btn-danger" onclick="clearData()">🗑 נקה כל הנתונים</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">📱 הוסף למסך הבית</div>
+      <div class="card-body">
+        <p style="font-size:12px;line-height:1.8;color:var(--dim)">
+          Safari → לחץ <strong style="color:var(--text)">שתף ↑</strong><br>
+          → <strong style="color:var(--text)">"הוסף למסך הבית"</strong><br>
+          האפליקציה תרוץ כמו אפליקציה מקומית 📲
+        </p>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /wrap -->
+
+<!-- Bottom Nav -->
+<nav class="bottom-nav">
+  <button class="nav-item active" onclick="switchPane('events', this)">
+    <span class="nav-icon">📡</span>
+    <span class="nav-label">EVENTS</span>
+  </button>
+  <button class="nav-item" onclick="switchPane('analysis', this)">
+    <span class="nav-icon">📊</span>
+    <span class="nav-label">ANALYSIS</span>
+  </button>
+  <button class="nav-item" onclick="switchPane('settings', this)">
+    <span class="nav-icon">⚙️</span>
+    <span class="nav-label">SETTINGS</span>
+  </button>
+</nav>
+
+<script>
+'use strict';
+
+// ── Config ──
+const IWM_URL = 'https://iwm.diskin.net';
+const PROXY_URLS = [
+  url => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,
+  url => `https://corsproxy.io/?${encodeURIComponent(url)}`,
+];
+const API_PATHS = [
+  '/api/events', '/api/attacks', '/api/launches',
+  '/api/v1/events', '/events.json', '/data/events.json',
+  '/api/data', '/api/live', '/api/feed', '/api/missiles',
+];
+const BALLISTIC_KEYWORDS = [
+  'ballistic','missile','launch','mrbm','srbm','attack',
+  'שיגור','טיל','בליסטי','פגיעה','strike','threat'
+];
+const REGION_KM = {
+  west:1700,western:1700,kermanshah:1650,
+  central:1900,isfahan:1850,tehran:1900,
+  east:2200,eastern:2200,khuzestan:1600
+};
+const MISSILE_PROFILES = [
+  {name:'Fattah-1 (HGV)',    machM:9,  machS:2,   minM:25,minS:5,  warhead:'Hypersonic Glide', cep:30,   color:'#ff3333', threat:'קריטי'},
+  {name:'Khorramshahr-2/4', machM:12, machS:2,   minM:16,minS:3,  warhead:'Cluster/כבד 1800 ק"ג', cep:30, color:'#ff5522', threat:'קריטי'},
+  {name:'Emad',             machM:13, machS:1.5, minM:15,minS:2,  warhead:'MaRV מתקדם',      cep:300,  color:'#ff8822', threat:'גבוה'},
+  {name:'Ghadr-1',          machM:14, machS:1.5, minM:14,minS:2,  warhead:'MaRV',            cep:500,  color:'#ffaa22', threat:'גבוה'},
+  {name:'Kheibar Shekan',   machM:15, machS:1.5, minM:12,minS:1.5,warhead:'MaRV מוצק',      cep:100,  color:'#ffcc22', threat:'גבוה'},
+  {name:'Sejjil',           machM:14, machS:1.5, minM:15,minS:2,  warhead:'RV דו-שלבי',     cep:100,  color:'#ccdd22', threat:'בינוני'},
+  {name:'Haj Qassem',       machM:15, machS:1.5, minM:13,minS:2,  warhead:'RV',              cep:100,  color:'#88cc44', threat:'בינוני'},
+  {name:'Shahab-3',         machM:16, machS:2,   minM:11,minS:2,  warhead:'RV פשוט',        cep:3000, color:'#44aaaa', threat:'בינוני'},
+];
+
+// ── State ──
+let events = JSON.parse(localStorage.getItem('iwm_events') || '[]');
+let seenIds = new Set(JSON.parse(localStorage.getItem('iwm_seen') || '[]'));
+let apiKey = localStorage.getItem('iwm_api_key') || '';
+let pollInterval = parseInt(localStorage.getItem('iwm_interval') || '30');
+let discoveredApi = localStorage.getItem('iwm_api_url') || null;
+let pollTimer = null;
+let pollCountdown = 0;
+
+// ── Init ──
+document.getElementById('apiKeyInput').value = apiKey;
+document.getElementById('intervalInput').value = pollInterval;
+renderEvents();
+updateMetrics();
+startPolling();
+
+// ── Navigation ──
+function switchPane(name, el) {
+  document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('pane-' + name).classList.add('active');
+  el.classList.add('active');
+}
+
+// ── Settings ──
+function saveSettings() {
+  apiKey = document.getElementById('apiKeyInput').value.trim();
+  pollInterval = parseInt(document.getElementById('intervalInput').value) || 30;
+  localStorage.setItem('iwm_api_key', apiKey);
+  localStorage.setItem('iwm_interval', pollInterval);
+  const btn = event.target;
+  btn.textContent = '✓ נשמר!';
+  setTimeout(() => { btn.innerHTML = '💾 שמור'; }, 1500);
+  restartPolling();
+}
+
+function clearData() {
+  if (!confirm('למחוק את כל הנתונים?')) return;
+  events = []; seenIds = new Set();
+  localStorage.removeItem('iwm_events');
+  localStorage.removeItem('iwm_seen');
+  renderEvents(); updateMetrics(); updateProbs();
+  document.getElementById('aiAnalysisContent').innerHTML =
+    '<div class="analysis-empty">הנתונים נוקו</div>';
+}
+
+// ── Physics ──
+function gaussian(x, m, s) { return Math.exp(-0.5*((x-m)/s)**2); }
+
+function calcPhysics(flightSec, distKm) {
+  const mps = distKm * 1000 / flightSec;
+  return {
+    distKm: Math.round(distKm),
+    flightSec: Math.round(flightSec),
+    flightMin: Math.round(flightSec/60*10)/10,
+    mach: Math.round(mps/340*10)/10,
+    apogee: Math.round(distKm * (mps/340 < 11 ? 0.15 : 0.22)),
+  };
+}
+
+function classify(phy) {
+  const scores = MISSILE_PROFILES.map(p => {
+    let s = gaussian(phy.mach,p.machM,p.machS)*0.5 + gaussian(phy.flightMin,p.minM,p.minS)*0.5;
+    if (p.name==='Fattah-1 (HGV)' && phy.flightMin>18) s*=2.2;
+    if (p.name==='Fattah-1 (HGV)' && phy.mach<11) s*=1.8;
+    return {...p, score:s};
+  }).sort((a,b)=>b.score-a.score);
+  const total = scores.reduce((t,p)=>t+p.score,0);
+  scores.forEach(p => p.pct = Math.round(p.score/total*100));
+  return scores;
+}
+
+// ── Data extraction ──
+function eventId(obj) {
+  const keys = ['id','_id','uid','timestamp','created_at','launch_time'];
+  const str = keys.map(k=>obj[k]||'').join('|');
+  return btoa(str).slice(0,16);
+}
+
+function isBallistic(obj) {
+  const s = JSON.stringify(obj).toLowerCase();
+  return BALLISTIC_KEYWORDS.some(k=>s.includes(k));
+}
+
+function extractPhysics(obj) {
+  let flightSec = obj.flight_duration||obj.flight_time||obj.duration||null;
+  if (flightSec) flightSec = parseFloat(flightSec);
+
+  // Time diff
+  const lt = obj.launch_time||obj.launched_at||obj.start_time;
+  const it = obj.impact_time||obj.arrived_at||obj.end_time;
+  if (lt && it && !flightSec) {
+    const parse = s => {
+      const d = new Date(s);
+      if (!isNaN(d)) return d.getTime()/1000;
+      const m = s.match(/(\d+):(\d+)(?::(\d+))?/);
+      if (m) return +m[1]*3600 + +m[2]*60 + (+m[3]||0);
+      return null;
+    };
+    const t1=parse(lt), t2=parse(it);
+    if (t1&&t2&&t2>t1&&(t2-t1)<7200) flightSec=t2-t1;
+  }
+
+  if (!flightSec) return null;
+
+  // Distance
+  let distKm = null;
+  const olat=parseFloat(obj.origin_lat||obj.launch_lat||obj.from_lat||0);
+  const olng=parseFloat(obj.origin_lng||obj.launch_lng||obj.from_lng||0);
+  if (olat&&olng) {
+    const R=6371,dLat=(31.5-olat)*Math.PI/180,dLon=(34.8-olng)*Math.PI/180;
+    const a=Math.sin(dLat/2)**2+Math.cos(olat*Math.PI/180)*Math.cos(31.5*Math.PI/180)*Math.sin(dLon/2)**2;
+    distKm=R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+  }
+  if (!distKm) {
+    const reg=(obj.region||obj.origin||obj.from||'').toLowerCase();
+    for (const [k,v] of Object.entries(REGION_KM)) {
+      if (reg.includes(k)) { distKm=v; break; }
+    }
+  }
+  distKm = distKm || 1800;
+  return calcPhysics(flightSec, distKm);
+}
+
+function flattenData(data) {
+  if (!data) return [];
+  if (Array.isArray(data)) return data;
+  if (typeof data==='object') return Object.values(data).filter(v=>typeof v==='object');
+  return [];
+}
+
+// ── Fetching ──
+async function fetchWithProxy(url, proxyIdx=0) {
+  if (proxyIdx >= PROXY_URLS.length) return null;
+  try {
+    const proxyUrl = PROXY_URLS[proxyIdx](url);
+    const r = await fetch(proxyUrl, {signal: AbortSignal.timeout(8000)});
+    if (!r.ok) return fetchWithProxy(url, proxyIdx+1);
+    const ct = r.headers.get('content-type')||'';
+    if (ct.includes('json')) return await r.json();
+    const text = await r.text();
+    try { return JSON.parse(text); } catch(e) { return text; }
+  } catch(e) {
+    return fetchWithProxy(url, proxyIdx+1);
+  }
+}
+
+async function discoverApi() {
+  if (discoveredApi) return discoveredApi;
+  setStatus('מחפש API...');
+  for (const path of API_PATHS) {
+    const url = IWM_URL + path;
+    const data = await fetchWithProxy(url);
+    if (data && typeof data==='object' && (Array.isArray(data) ? data.length : Object.keys(data).length)) {
+      discoveredApi = url;
+      localStorage.setItem('iwm_api_url', url);
+      setStatus('מחובר ✓');
+      return url;
+    }
+  }
+  // Try main page to extract Firebase config
+  const html = await fetchWithProxy(IWM_URL);
+  if (typeof html==='string') {
+    const fbMatch = html.match(/https:\/\/[a-zA-Z0-9-]+\.firebaseio\.com/);
+    if (fbMatch) {
+      const fbUrl = fbMatch[0]+'/events.json';
+      const data = await fetchWithProxy(fbUrl);
+      if (data&&data!=='null') {
+        discoveredApi = fbUrl;
+        localStorage.setItem('iwm_api_url', fbUrl);
+        setStatus('Firebase ✓');
+        return fbUrl;
+      }
+    }
+  }
+  setStatus('polling...');
+  return null;
+}
+
+async function pollIWM() {
+  const apiUrl = await discoverApi();
+  if (!apiUrl) { setStatus('לא נמצא API'); return; }
+
+  const data = await fetchWithProxy(apiUrl);
+  if (!data) { setStatus('שגיאת רשת'); return; }
+
+  const items = flattenData(data);
+  const ballistic = items.filter(isBallistic);
+
+  let newCount = 0;
+  for (const raw of ballistic) {
+    const id = eventId(raw);
+    if (seenIds.has(id)) continue;
+    seenIds.add(id);
+
+    const phy = extractPhysics(raw);
+    if (!phy) continue;
+
+    const cls = classify(phy);
+    const evt = {
+      id, raw,
+      physics: phy,
+      classification: cls,
+      detectedAt: Date.now()
+    };
+    events.unshift(evt);
+    newCount++;
+    showAlert(evt);
+    notifyIfPossible(evt);
+  }
+
+  if (events.length > 100) events.splice(100);
+  localStorage.setItem('iwm_events', JSON.stringify(events));
+  localStorage.setItem('iwm_seen', JSON.stringify([...seenIds].slice(-500)));
+
+  const now = new Date().toLocaleTimeString('he-IL');
+  document.getElementById('statLast').textContent = now;
+  setStatus(newCount > 0 ? `${newCount} חדש! 🎯` : 'מאזין...');
+  renderEvents();
+  updateMetrics();
+  updateProbs();
+}
+
+// ── Alert ──
+function showAlert(evt) {
+  const top = evt.classification[0];
+  const phy = evt.physics;
+  const banner = document.getElementById('alertBanner');
+  document.getElementById('alertMissile').textContent = top.name;
+  document.getElementById('alertSub').innerHTML =
+    `ראש קרב: ${top.warhead} · Mach ${phy.mach} · ${phy.flightMin} דק' · ${top.threat}`;
+  banner.classList.add('show');
+  setTimeout(() => banner.classList.remove('show'), 12000);
+  // Vibrate on mobile
+  if (navigator.vibrate) navigator.vibrate([200,100,200]);
+}
+
+async function notifyIfPossible(evt) {
+  if (!('Notification' in window)) return;
+  if (Notification.permission === 'default') await Notification.requestPermission();
+  if (Notification.permission !== 'granted') return;
+  const top = evt.classification[0];
+  new Notification(`🎯 ${top.name} — זוהה שיגור`, {
+    body: `Mach ${evt.physics.mach} · ${evt.physics.flightMin} דק' · ${top.warhead}`,
+    icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="%23020810" stroke="%2300d4ff" stroke-width="3"/><text y=".9em" font-size="70" x="15">🎯</text></svg>'
+  });
+}
+
+// ── Render ──
+function renderEvents() {
+  const list = document.getElementById('eventsList');
+  document.getElementById('statEvents').textContent = events.length;
+  document.getElementById('mCount').textContent = events.length;
+
+  if (!events.length) {
+    list.innerHTML = '<div class="empty-msg">AWAITING SIGNAL...<br>מאזין ל-IWM<br>בדיקה כל '+pollInterval+' שניות</div>';
+    return;
+  }
+
+  list.innerHTML = events.slice(0,30).map(evt => {
+    const top = evt.classification[0];
+    const phy = evt.physics;
+    const time = new Date(evt.detectedAt).toLocaleTimeString('he-IL');
+    return `
+      <div class="event-item" style="--item-color:${top.color}">
+        <div class="event-row1">
+          <span class="event-name">${top.name}</span>
+          <span class="event-conf">${top.pct}%</span>
+        </div>
+        <div class="event-metrics">
+          <span>⏱ <span>${phy.flightMin} דק'</span></span>
+          <span>💨 <span>Mach ${phy.mach}</span></span>
+          <span>📍 <span>${phy.distKm} ק"מ</span></span>
+        </div>
+        <div class="event-warhead">☢️ ${top.warhead} · CEP ~${top.cep}מ'</div>
+        <div class="event-time">🕐 ${time}</div>
+      </div>`;
+  }).join('');
+}
+
+function updateMetrics() {
+  if (!events.length) return;
+  const avgFlight = events.reduce((a,e)=>a+e.physics.flightMin,0)/events.length;
+  const avgMach = events.reduce((a,e)=>a+e.physics.mach,0)/events.length;
+  document.getElementById('mAvgFlight').textContent = avgFlight.toFixed(1)+"'";
+  document.getElementById('mAvgMach').textContent = 'M'+avgMach.toFixed(1);
+}
+
+function updateProbs() {
+  const container = document.getElementById('probList');
+  if (!events.length) {
+    container.innerHTML = '<div class="analysis-empty">אין נתונים</div>';
+    return;
+  }
+  const agg = {};
+  events.forEach(e => e.classification.forEach(c => {
+    agg[c.name] = (agg[c.name]||0) + c.pct;
+  }));
+  const sorted = Object.entries(agg).sort((a,b)=>b[1]-a[1]);
+  const max = sorted[0][1];
+  const total = sorted.reduce((t,[,v])=>t+v,0);
+  const colors = ['#ff3333','#ff7722','#ffcc00','#88cc44','#00d4ff','#aa44ff','#ff44aa','#44ffaa'];
+  container.innerHTML = sorted.slice(0,8).map(([name,val],i) => {
+    const pct = Math.round(val/total*100);
+    const w = Math.round(val/max*100);
+    return `<div class="prob-item">
+      <div class="prob-row"><span class="prob-name">${name}</span><span class="prob-pct">${pct}%</span></div>
+      <div class="prob-track"><div class="prob-fill" style="width:${w}%;background:${colors[i%colors.length]}"></div></div>
+    </div>`;
+  }).join('');
+}
+
+function setStatus(s) {
+  document.getElementById('statStatus').textContent = s;
+}
+
+// ── Claude AI ──
+async function analyzeWithClaude() {
+  if (!events.length) {
+    document.getElementById('aiAnalysisContent').innerHTML = '<div class="analysis-empty">אין אירועים לניתוח</div>';
+    return;
+  }
+  const key = apiKey || document.getElementById('apiKeyInput').value.trim();
+  if (!key) {
+    document.getElementById('aiAnalysisContent').innerHTML =
+      '<div class="analysis-empty">הוסף Claude API Key בהגדרות</div>';
+    return;
+  }
+  const btn = document.getElementById('analyzeBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<div class="spinner"></div> מנתח...';
+  document.getElementById('aiAnalysisContent').innerHTML = '<div class="analysis-empty">שולח ל-Claude...</div>';
+
+  const summary = events.slice(0,10).map((e,i) => {
+    const p=e.physics, c=e.classification[0];
+    return `[${i+1}] ${new Date(e.detectedAt).toLocaleTimeString('he-IL')} | זמן: ${p.flightMin} דק' | Mach ${p.mach} | ${p.distKm} ק"מ | ${c.name} (${c.pct}%) | ${c.warhead}`;
+  }).join('\n');
+
+  try {
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01'},
+      body: JSON.stringify({
+        model:'claude-sonnet-4-20250514', max_tokens:600,
+        messages:[{role:'user',content:`נתח ${events.length} אירועי שיגור בליסטי מ-IWM:\n\n${summary}\n\nענה עברית, 4 נקודות קצרות: 1.סוג טיל דומיננטי 2.ראשי קרב 3.טקטיקה/דפוס 4.רמת איום`}]
+      })
+    });
+    const data = await r.json();
+    const text = (data.content||[]).map(b=>b.text||'').join('');
+    document.getElementById('aiAnalysisContent').innerHTML =
+      `<div class="analysis-text">${text.replace(/\*\*(.+?)\*\*/g,'<strong style="color:var(--accent)">$1</strong>')}</div>`;
+  } catch(err) {
+    document.getElementById('aiAnalysisContent').innerHTML =
+      `<div class="analysis-empty" style="color:var(--red)">שגיאה: ${err.message}</div>`;
+  }
+  btn.disabled = false;
+  btn.innerHTML = '🔬 נתח עם AI';
+}
+
+// ── Poll Loop ──
+function startPolling() {
+  pollIWM();
+  schedulePoll();
+}
+
+function schedulePoll() {
+  if (pollTimer) clearInterval(pollTimer);
+  pollCountdown = pollInterval;
+  animatePollBar();
+  pollTimer = setInterval(() => {
+    pollIWM();
+    pollCountdown = pollInterval;
+    animatePollBar();
+  }, pollInterval * 1000);
+}
+
+function restartPolling() {
+  schedulePoll();
+}
+
+function animatePollBar() {
+  const bar = document.getElementById('pollBar');
+  bar.style.transition = 'none';
+  bar.style.width = '100%';
+  setTimeout(() => {
+    bar.style.transition = `width ${pollInterval}s linear`;
+    bar.style.width = '0%';
+  }, 50);
+}
+
+// Request notification permission on load
+if ('Notification' in window && Notification.permission === 'default') {
+  Notification.requestPermission();
+}
+</script>
+</body>
+</html>
