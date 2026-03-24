@@ -380,6 +380,96 @@ input:focus { border-color: var(--accent); }
 .pane { display: none; padding-bottom: 80px; }
 .pane.active { display: block; }
 
+/* ── HISTORY ── */
+.filter-row {
+  display: flex; gap: 6px; flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.filter-chip {
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  font-size: 10px; font-family: var(--mono);
+  color: var(--dim); cursor: pointer;
+  background: var(--bg2); transition: all 0.15s;
+  white-space: nowrap;
+}
+.filter-chip.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(0,212,255,0.08);
+}
+.chart-wrap {
+  position: relative; height: 120px;
+  margin-bottom: 4px;
+}
+canvas { width: 100% !important; }
+.chart-labels {
+  display: flex; justify-content: space-between;
+  font-family: var(--mono); font-size: 8px;
+  color: var(--dim); margin-bottom: 12px;
+}
+.hist-item {
+  border: 1px solid var(--border);
+  border-radius: 4px; padding: 10px 12px;
+  margin-bottom: 6px; position: relative;
+  overflow: hidden; cursor: pointer;
+  transition: all 0.15s;
+}
+.hist-item::before {
+  content: ''; position: absolute;
+  top:0; right:0; width:3px; height:100%;
+  background: var(--hcolor, var(--accent));
+}
+.hist-item.expanded { border-color: var(--accent); }
+.hist-top {
+  display: flex; justify-content: space-between;
+  align-items: center; margin-bottom: 4px;
+}
+.hist-name { font-weight:700; font-size:12px; color:white; }
+.hist-date { font-family:var(--mono); font-size:9px; color:var(--dim); }
+.hist-row {
+  display: flex; gap: 8px; flex-wrap: wrap;
+  font-family: var(--mono); font-size: 10px; color: var(--dim);
+}
+.hist-row span { color: var(--text); }
+.hist-detail {
+  display: none; margin-top: 8px;
+  padding-top: 8px; border-top: 1px solid var(--border);
+}
+.hist-item.expanded .hist-detail { display: block; }
+.detail-grid {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 6px; margin-bottom: 8px;
+}
+.detail-box {
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 3px; padding: 7px 8px;
+}
+.detail-val { font-family:var(--mono); font-size:13px; font-weight:700; color:var(--accent); display:block; }
+.detail-lbl { font-size:9px; color:var(--dim); text-transform:uppercase; letter-spacing:0.5px; }
+.alt-list { font-size:10px; color:var(--dim); line-height:1.8; }
+.alt-list span { color:var(--text); }
+.stats-section {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 8px; margin-bottom: 12px;
+}
+.stat-box {
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: 4px; padding: 10px; text-align:center;
+}
+.stat-big { font-family:var(--mono); font-size:20px; font-weight:900; color:var(--accent); display:block; }
+.stat-lbl { font-size:9px; color:var(--dim); text-transform:uppercase; }
+.type-breakdown { margin-bottom: 12px; }
+.type-row {
+  display: flex; align-items: center; gap: 8px;
+  margin-bottom: 6px; font-size:11px;
+}
+.type-name { flex:1; color:var(--text); }
+.type-count { font-family:var(--mono); font-size:10px; color:var(--accent); width:24px; text-align:left; }
+.type-bar-wrap { flex:2; height:4px; background:var(--border); border-radius:2px; overflow:hidden; }
+.type-bar { height:100%; border-radius:2px; }
+
 /* ── POLL TIMER ── */
 .poll-bar-wrap {
   height: 2px; background: var(--border); border-radius: 1px;
@@ -479,6 +569,39 @@ input:focus { border-color: var(--accent); }
     </div>
   </div>
 
+  <!-- PANE: History -->
+  <div class="pane" id="pane-history">
+    <div class="card">
+      <div class="card-header">📈 סטטיסטיקות כלליות</div>
+      <div class="card-body">
+        <div class="stats-section">
+          <div class="stat-box"><span class="stat-big" id="hTotalEvents">0</span><div class="stat-lbl">סה"כ אירועים</div></div>
+          <div class="stat-box"><span class="stat-big" id="hDominant">—</span><div class="stat-lbl">טיל דומיננטי</div></div>
+          <div class="stat-box"><span class="stat-big" id="hAvgMach">—</span><div class="stat-lbl">מאך ממוצע</div></div>
+          <div class="stat-box"><span class="stat-big" id="hAvgFlight">—</span><div class="stat-lbl">זמן טיסה ממוצע</div></div>
+        </div>
+        <div style="font-family:var(--mono);font-size:9px;color:var(--dim);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">פירוט לפי סוג טיל</div>
+        <div class="type-breakdown" id="hTypeBreakdown"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">📉 גרף שיגורים לאורך זמן</div>
+      <div class="card-body">
+        <div class="chart-wrap"><canvas id="timelineChart" height="120"></canvas></div>
+        <div class="chart-labels" id="chartLabels"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">🔍 סינון לפי סוג טיל</div>
+      <div class="card-body" style="padding-bottom:8px">
+        <div class="filter-row" id="filterChips">
+          <div class="filter-chip active" onclick="setFilter('all',this)">הכל</div>
+        </div>
+      </div>
+    </div>
+    <div id="historyList"></div>
+  </div>
+
   <!-- PANE: Settings -->
   <div class="pane" id="pane-settings">
     <div class="card">
@@ -519,6 +642,10 @@ input:focus { border-color: var(--accent); }
   <button class="nav-item" onclick="switchPane('analysis', this)">
     <span class="nav-icon">📊</span>
     <span class="nav-label">ANALYSIS</span>
+  </button>
+  <button class="nav-item" onclick="switchPane('history', this)">
+    <span class="nav-icon">📜</span>
+    <span class="nav-label">HISTORY</span>
   </button>
   <button class="nav-item" onclick="switchPane('settings', this)">
     <span class="nav-icon">⚙️</span>
@@ -576,15 +703,181 @@ renderEvents();
 updateMetrics();
 startPolling();
 
-// ── Navigation ──
+// ── HISTORY ──
+let activeFilter = 'all';
+let expandedId = null;
+
 function switchPane(name, el) {
   document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
   document.getElementById('pane-' + name).classList.add('active');
   el.classList.add('active');
+  if (name === 'history') renderHistory();
 }
 
-// ── Settings ──
+function setFilter(val, el) {
+  activeFilter = val;
+  document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  renderHistoryList();
+}
+
+function renderHistory() {
+  renderHistoryStats();
+  renderHistoryChart();
+  renderFilterChips();
+  renderHistoryList();
+}
+
+function renderHistoryStats() {
+  if (!events.length) return;
+  document.getElementById('hTotalEvents').textContent = events.length;
+  const avgMach = events.reduce((a,e)=>a+e.physics.mach,0)/events.length;
+  const avgFlight = events.reduce((a,e)=>a+e.physics.flightMin,0)/events.length;
+  document.getElementById('hAvgMach').textContent = 'M'+avgMach.toFixed(1);
+  document.getElementById('hAvgFlight').textContent = avgFlight.toFixed(1)+"'";
+
+  // Count by type
+  const counts = {};
+  events.forEach(e => {
+    const name = e.classification[0].name;
+    counts[name] = (counts[name]||0) + 1;
+  });
+  const sorted = Object.entries(counts).sort((a,b)=>b[1]-a[1]);
+  document.getElementById('hDominant').textContent = sorted[0][0].split(' ')[0];
+
+  // Type breakdown bars
+  const maxC = sorted[0][1];
+  const colors = ['#ff3333','#ff7722','#ffcc00','#88cc44','#00d4ff','#aa44ff','#ff44aa','#44ffaa'];
+  document.getElementById('hTypeBreakdown').innerHTML = sorted.map(([name,count],i)=>`
+    <div class="type-row">
+      <span class="type-name">${name}</span>
+      <span class="type-count">${count}</span>
+      <div class="type-bar-wrap">
+        <div class="type-bar" style="width:${Math.round(count/maxC*100)}%;background:${colors[i%colors.length]}"></div>
+      </div>
+    </div>`).join('');
+}
+
+function renderFilterChips() {
+  const chips = document.getElementById('filterChips');
+  const types = [...new Set(events.map(e=>e.classification[0].name))];
+  chips.innerHTML = `<div class="filter-chip ${activeFilter==='all'?'active':''}" onclick="setFilter('all',this)">הכל (${events.length})</div>`
+    + types.map(t => {
+        const count = events.filter(e=>e.classification[0].name===t).length;
+        return `<div class="filter-chip ${activeFilter===t?'active':''}" onclick="setFilter('${t}',this)">${t.split(' ')[0]} (${count})</div>`;
+      }).join('');
+}
+
+function renderHistoryChart() {
+  const canvas = document.getElementById('timelineChart');
+  if (!canvas || !events.length) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.parentElement.offsetWidth - 28;
+  const H = 120;
+  canvas.width = W; canvas.height = H;
+
+  // Group by day
+  const byDay = {};
+  events.forEach(e => {
+    const day = new Date(e.detectedAt).toLocaleDateString('he-IL',{day:'2-digit',month:'2-digit'});
+    byDay[day] = (byDay[day]||0) + 1;
+  });
+  const days = Object.keys(byDay).slice(-14);
+  const vals = days.map(d=>byDay[d]);
+  const maxV = Math.max(...vals, 1);
+
+  ctx.clearRect(0,0,W,H);
+
+  const pad = {top:10, bottom:20, left:8, right:8};
+  const bw = (W - pad.left - pad.right) / days.length;
+  const bGap = bw * 0.2;
+
+  // Draw bars
+  days.forEach((day,i) => {
+    const v = vals[i];
+    const bh = ((v/maxV) * (H - pad.top - pad.bottom));
+    const x = pad.left + i*bw + bGap/2;
+    const y = H - pad.bottom - bh;
+
+    const grad = ctx.createLinearGradient(0,y,0,H-pad.bottom);
+    grad.addColorStop(0,'rgba(0,212,255,0.8)');
+    grad.addColorStop(1,'rgba(0,212,255,0.2)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.roundRect(x, y, bw-bGap, bh, 2);
+    ctx.fill();
+
+    // Value label on top
+    if (v > 0) {
+      ctx.fillStyle = '#b8d8f0';
+      ctx.font = '9px Orbitron, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(v, x+(bw-bGap)/2, y-2);
+    }
+  });
+
+  // Date labels
+  const labelsEl = document.getElementById('chartLabels');
+  labelsEl.innerHTML = days.map(d=>`<span>${d}</span>`).join('');
+}
+
+function renderHistoryList() {
+  const container = document.getElementById('historyList');
+  const filtered = activeFilter==='all' ? events : events.filter(e=>e.classification[0].name===activeFilter);
+
+  if (!filtered.length) {
+    container.innerHTML = '<div class="empty-msg">אין אירועים לסוג זה</div>';
+    return;
+  }
+
+  container.innerHTML = filtered.map(evt => {
+    const top = evt.classification[0];
+    const phy = evt.physics;
+    const date = new Date(evt.detectedAt).toLocaleDateString('he-IL',{day:'2-digit',month:'2-digit',year:'2-digit'});
+    const time = new Date(evt.detectedAt).toLocaleTimeString('he-IL');
+    const isExp = expandedId === evt.id;
+    const alts = evt.classification.slice(1,4);
+
+    return `
+      <div class="hist-item ${isExp?'expanded':''}" style="--hcolor:${top.color}" onclick="toggleExpand('${evt.id}')">
+        <div class="hist-top">
+          <span class="hist-name">${top.name}</span>
+          <span class="hist-date">${date} ${time}</span>
+        </div>
+        <div class="hist-row">
+          <span>⏱ <span>${phy.flightMin} דק'</span></span>
+          <span>💨 <span>Mach ${phy.mach}</span></span>
+          <span>📍 <span>${phy.distKm} ק"מ</span></span>
+          <span style="color:${top.color}">⚠ ${top.threat}</span>
+        </div>
+        <div class="hist-detail">
+          <div class="detail-grid">
+            <div class="detail-box"><span class="detail-val">${phy.flightMin} דק'</span><div class="detail-lbl">זמן טיסה</div></div>
+            <div class="detail-box"><span class="detail-val">Mach ${phy.mach}</span><div class="detail-lbl">מהירות</div></div>
+            <div class="detail-box"><span class="detail-val">${phy.distKm} ק"מ</span><div class="detail-lbl">מרחק</div></div>
+            <div class="detail-box"><span class="detail-val">~${phy.apogee} ק"מ</span><div class="detail-lbl">apogee</div></div>
+            <div class="detail-box"><span class="detail-val">${top.cep} מ'</span><div class="detail-lbl">CEP</div></div>
+            <div class="detail-box"><span class="detail-val">${top.pct}%</span><div class="detail-lbl">ביטחון</div></div>
+          </div>
+          <div style="font-family:var(--mono);font-size:9px;color:var(--dim);margin-bottom:4px">☢️ ראש קרב: <span style="color:var(--text)">${top.warhead}</span></div>
+          <div class="alt-list">
+            חלופות: ${alts.map(a=>`<span>${a.name}</span> ${a.pct}%`).join(' · ')}
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function toggleExpand(id) {
+  expandedId = expandedId===id ? null : id;
+  renderHistoryList();
+}
+
+// Request notification permission on load
+if ('Notification' in window && Notification.permission === 'default') {
+  Notification.requestPermission();
+}
 function saveSettings() {
   apiKey = document.getElementById('apiKeyInput').value.trim();
   pollInterval = parseInt(document.getElementById('intervalInput').value) || 30;
@@ -950,10 +1243,6 @@ function animatePollBar() {
   }, 50);
 }
 
-// Request notification permission on load
-if ('Notification' in window && Notification.permission === 'default') {
-  Notification.requestPermission();
-}
 </script>
 </body>
 </html>
